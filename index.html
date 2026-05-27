@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamFlix - Filmes com Capa</title>
+    <style>
+        /* --- ESTILOS GERAIS --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #141414;
+            color: #ffffff;
+        }
+
+        header {
+            background-color: #000000;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #E50914;
+        }
+
+        header h1 {
+            color: #E50914;
+            font-size: 28px;
+            letter-spacing: 1px;
+        }
+
+        nav button {
+            background: transparent;
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: 0.3s;
+            margin-left: 10px;
+        }
+
+        nav button:hover, nav button.active {
+            background-color: #E50914;
+            border-color: #E50914;
+        }
+
+        .container {
+            padding: 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* --- TELA DE ASSISTIR (GRID DE VÍDEOS) --- */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .video-card {
+            background-color: #181818;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+            transition: transform 0.3s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .video-card:hover {
+            transform: scale(1.03);
+        }
+
+        /* Estilo do player de vídeo */
+        .video-card video {
+            width: 100%;
+            height: 180px;
+            background-color: #000;
+            object-fit: cover;
+        }
+
+        .video-info {
+            padding: 15px;
+            background-color: #181818;
+            flex-grow: 1;
+        }
+
+        .video-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .video-category {
+            display: inline-block;
+            background-color: #E50914;
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        /* --- TELA DE CADASTRO (FORMULÁRIO) --- */
+        .form-container {
+            background-color: #181818;
+            padding: 30px;
+            border-radius: 8px;
+            max-width: 600px;
+            margin: 0 auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.7);
+        }
+
+        .form-container h2 {
+            margin-bottom: 20px;
+            color: #E50914;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #bbb;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            background-color: #333;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #E50914;
+        }
+
+        .form-group input[type="file"] {
+            padding: 8px;
+            cursor: pointer;
+            background-color: #222;
+        }
+
+        .btn-submit {
+            background-color: #E50914;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-submit:hover {
+            background-color: #b80710;
+        }
+
+        .no-videos {
+            text-align: center;
+            color: #aaa;
+            font-size: 18px;
+            grid-column: 1 / -1;
+            padding: 40px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CABEÇALHO / MENU DE NAVEGAÇÃO -->
+    <header>
+        <h1>StreamFlix</h1>
+        <nav>
+            <button id="btn-home" class="active" onclick="switchPage('home')">Início / Assistir</button>
+            <button id="btn-cadastro" onclick="switchPage('cadastro')">Cadastrar Vídeo</button>
+        </nav>
+    </header>
+
+    <div class="container">
+
+        <!-- ABA 1: TELA PRINCIPAL (ASSISTIR) -->
+        <div id="page-home" class="page active">
+            <h2>Todos os Vídeos, Filmes e Séries</h2>
+            <div id="video-grid" class="video-grid">
+                <!-- Os vídeos cadastrados vão aparecer aqui dentro automaticamente -->
+            </div>
+        </div>
+
+        <!-- ABA 2: FORMULÁRIO DE CADASTRO MANUAL -->
+        <div id="page-cadastro" class="page">
+            <div class="form-container">
+                <h2>Cadastrar Novo Conteúdo</h2>
+                <form id="cadastro-form">
+                    
+                    <div class="form-group">
+                        <label for="titulo">Título (Ex: Naruto O Filme)</label>
+                        <input type="text" id="titulo" placeholder="Digite o nome do filme ou série" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="categoria">Categoria / Tipo</label>
+                        <select id="categoria" required>
+                            <option value="Filme">Filme</option>
+                            <option value="Série">Série</option>
+                            <option value="Anime">Anime</option>
+                            <option value="Vídeo Geral">Vídeo Geral</option>
+                        </select>
+                    </div>
+
+                    <!-- NOVO CAMPO: SELECIONAR IMAGEM DA CAPA -->
+                    <div class="form-group">
+                        <label for="capa-file">Imagem de Capa / Poster (JPG, PNG)</label>
+                        <input type="file" id="capa-file" accept="image/*" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="video-file">Arquivo de Vídeo (MP4, WebM)</label>
+                        <input type="file" id="video-file" accept="video/*" required>
+                    </div>
+
+                    <button type="submit" class="btn-submit">Publicar Vídeo</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- --- LÓGICA JAVASCRIPT --- -->
+    <script>
+        // Array para armazenar os dados dos vídeos
+        let bibliotecaVideos = JSON.parse(localStorage.getItem('meus_videos')) || [];
+
+        // Função para alternar entre as abas
+        function switchPage(pageName) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+
+            if (pageName === 'home') {
+                document.getElementById('page-home').classList.add('active');
+                document.getElementById('btn-home').classList.add('active');
+                renderizarVideos();
+            } else if (pageName === 'cadastro') {
+                document.getElementById('page-cadastro').classList.add('active');
+                document.getElementById('btn-cadastro').classList.add('active');
+            }
+        }
+
+        // Função para renderizar os cards de vídeo na tela inicial com a capa configurada
+        function renderizarVideos() {
+            const grid = document.getElementById('video-grid');
+            grid.innerHTML = ''; 
+
+            if (bibliotecaVideos.length === 0) {
+                grid.innerHTML = '<p class="no-videos">Nenhum vídeo cadastrado ainda. Vá na aba "Cadastrar Vídeo"!</p>';
+                return;
+            }
+
+            bibliotecaVideos.forEach((video) => {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+
+                // O atributo 'poster' dentro da tag <video> serve justamente para colocar a imagem de capa antes do play!
+                card.innerHTML = `
+                    <video src="${video.url}" controls poster="${video.capa}"></video>
+                    <div class="video-info">
+                        <div class="video-title">${video.titulo}</div>
+                        <span class="video-category">${video.categoria}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Evento de envio do formulário
+        document.getElementById('cadastro-form').addEventListener('submit', function(e) {
+            e.preventDefault(); 
+
+            const titulo = document.getElementById('titulo').value;
+            const categoria = document.getElementById('categoria').value;
+            
+            const fileInputVideo = document.getElementById('video-file');
+            const videoFile = fileInputVideo.files[0];
+
+            const fileInputCapa = document.getElementById('capa-file');
+            const capaFile = fileInputCapa.files[0];
+
+            if (videoFile && capaFile) {
+                // Cria as URLs locais temporárias tanto para o vídeo quanto para a imagem de capa
+                const videoUrl = URL.createObjectURL(videoFile);
+                const capaUrl = URL.createObjectURL(capaFile);
+
+                // Monta o objeto com a nova propriedade da capa
+                const novoVideo = {
+                    id: Date.now(),
+                    titulo: titulo,
+                    categoria: categoria,
+                    url: videoUrl,
+                    capa: capaUrl
+                };
+
+                // Adiciona na nossa lista e salva no navegador
+                bibliotecaVideos.push(novoVideo);
+                localStorage.setItem('meus_videos', JSON.stringify(bibliotecaVideos));
+
+                // Limpa o formulário inteiro
+                document.getElementById('cadastro-form').reset();
+
+                // Sucesso! Volta para a home
+                alert('Vídeo e Capa cadastrados com sucesso!');
+                switchPage('home');
+            }
+        });
+
+        // Inicializa desenhando os vídeos existentes
+        renderizarVideos();
+    </script>
+</body>
+</html>
