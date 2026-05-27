@@ -64,6 +64,30 @@
             display: block;
         }
 
+        /* --- BARRA DE PESQUISA --- */
+        .search-container {
+            margin: 20px 0 30px 0;
+            display: flex;
+            max-width: 500px;
+        }
+
+        .search-container input {
+            width: 100%;
+            padding: 12px 20px;
+            background-color: #222;
+            border: 2px solid #333;
+            color: #fff;
+            border-radius: 4px;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+
+        .search-container input:focus {
+            outline: none;
+            border-color: #E50914;
+        }
+
+        /* --- GRID E CARDS DE VÍDEO --- */
         .video-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -110,6 +134,7 @@
             font-weight: bold;
         }
 
+        /* --- FORMULÁRIO DE CADASTRO --- */
         .form-container {
             background-color: #181818;
             padding: 30px;
@@ -147,6 +172,39 @@
             background-color: #222;
         }
 
+        /* --- SISTEMA DE PROGRESSO DO UPLOAD --- */
+        .progress-container {
+            display: none;
+            background-color: #222;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #333;
+        }
+
+        .progress-bar-bg {
+            background-color: #444;
+            width: 100%;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-bar-fill {
+            background-color: #E50914;
+            width: 0%;
+            height: 100%;
+            transition: width 0.2s ease;
+        }
+
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
         .btn-submit {
             background-color: #E50914;
             color: white;
@@ -157,6 +215,11 @@
             font-weight: bold;
             border-radius: 4px;
             cursor: pointer;
+        }
+
+        .btn-submit:disabled {
+            background-color: #555;
+            cursor: not-allowed;
         }
 
         .no-videos {
@@ -180,6 +243,11 @@
     <div class="container">
         <div id="page-home" class="page active">
             <h2>Vídeos na Nuvem (Disponível para todos)</h2>
+            
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="Pesquisar por nome do filme..." oninput="filtrarVideos()">
+            </div>
+
             <div id="video-grid" class="video-grid"></div>
         </div>
 
@@ -189,7 +257,7 @@
                 <form id="cadastro-form">
                     <div class="form-group">
                         <label>Título do Filme / Vídeo</label>
-                        <input type="text" id="titulo" required>
+                        <input type="text" id="titulo" placeholder="Ex: Naruto O Filme" required>
                     </div>
                     <div class="form-group">
                         <label>Categoria</label>
@@ -207,6 +275,17 @@
                         <label>Arquivo de Vídeo (.mp4)</label>
                         <input type="file" id="video-file" accept="video/*" required>
                     </div>
+
+                    <div id="upload-progress-box" class="progress-container">
+                        <div class="progress-text">
+                            <span id="progress-status">Enviando arquivos...</span>
+                            <span id="progress-percentage">0%</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="progress-bar-fill" class="progress-bar-fill"></div>
+                        </div>
+                    </div>
+
                     <button type="submit" class="btn-submit" id="btn-publicar">Publicar na Nuvem</button>
                 </form>
             </div>
@@ -215,10 +294,11 @@
 
     <script>
         // --- COLA AS TUAS CHAVES DO SUPABASE AQUI ABAIXO ---
-        const SUPABASE_URL = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13YWp2dHhtZW9ic2R0cHdkb2xqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODA4MDksImV4cCI6MjA5NTQ1NjgwOX0.Ty31QAI6hwKnjmaEre2B_3aouy9qhoy3fl6BNOooYz4";
+        const SUPABASE_URL = "https://mwajvtxmeobsdtpwdolj.supabase.co";
         const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13YWp2dHhtZW9ic2R0cHdkb2xqIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg4MDgwOSwiZXhwIjoyMDk1NDU2ODA5fQ.nUq2vV42XaxEYmzKGAb33nxmH4Wep0fQ1BLVujKlldo";
 
         const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let listaGlobalVideos = []; // Guarda a lista vinda da nuvem para o filtro de busca
 
         function switchPage(pageName) {
             document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
@@ -233,40 +313,40 @@
             }
         }
 
-        // Função para listar os arquivos salvos no Storage e desenhar na tela
+        // Busca a biblioteca direto do Storage da Nuvem
         async function puxarVideosNuvem() {
             const grid = document.getElementById('video-grid');
-            grid.innerHTML = '<p class="no-videos">A carregar biblioteca global...</p>';
+            grid.innerHTML = '<p class="no-videos">Carregando biblioteca global...</p>';
 
-            // Lista os ficheiros dentro do balde 'videos'
             const { data, error } = await _supabase.storage.from('videos').list('', {
                 limit: 100,
                 sortBy: { column: 'created_at', order: 'desc' }
             });
 
             if (error || !data || data.length === 0) {
-                grid.innerHTML = '<p class="no-videos">Nenhum vídeo na nuvem ainda.</p>';
+                grid.innerHTML = '<p class="no-videos">Nenhum vídeo na nuvem ainda. Vá em Cadastrar Vídeo!</p>';
                 return;
             }
 
+            // Filtra os arquivos .mp4 e armazena na memória global do site
+            listaGlobalVideos = data.filter(f => f.name.toLowerCase().endsWith('.mp4'));
+            renderizarCards(listaGlobalVideos);
+        }
+
+        // Desenha os cards na tela
+        function renderizarCards(videos) {
+            const grid = document.getElementById('video-grid');
             grid.innerHTML = '';
-            
-            // Filtra apenas os ficheiros de vídeo para renderizar, e assume a imagem com o mesmo nome
-            const videosFiltrados = data.filter(f => f.name.endsWith('.mp4'));
 
-            if(videosFiltrados.length === 0) {
-                grid.innerHTML = '<p class="no-videos">Nenhum vídeo .mp4 encontrado.</p>';
+            if (videos.length === 0) {
+                grid.innerHTML = '<p class="no-videos">Nenhum vídeo encontrado com esse nome.</p>';
                 return;
             }
 
-            videosFiltrados.forEach(file => {
-                const nomeBase = file.name.replace('.mp4', '');
-                
-                // Gera os links públicos reais da internet gerados pelo Supabase
+            videos.forEach(file => {
+                const nomeBase = file.name.substring(0, file.name.lastIndexOf('.'));
                 const urlVideo = `${SUPABASE_URL}/storage/v1/object/public/videos/${file.name}`;
                 const urlCapa = `${SUPABASE_URL}/storage/v1/object/public/videos/${nomeBase}_capa.png`;
-
-                // Tenta limpar o nome do ficheiro para usar como título
                 const tituloLimpo = nomeBase.replaceAll('_', ' ');
 
                 const card = document.createElement('div');
@@ -282,7 +362,16 @@
             });
         }
 
-        // Envia os ficheiros direto para o Storage do Supabase
+        // Mecânica do Campo de Pesquisa (Filtra sem recarregar a página)
+        function filtrarVideos() {
+            const termoBusca = document.getElementById('search-input').value.toLowerCase().trim();
+            const videosFiltrados = listaGlobalVideos.filter(video => 
+                video.name.toLowerCase().replaceAll('_', ' ').includes(termoBusca)
+            );
+            renderizarCards(videosFiltrados);
+        }
+
+        // Lógica de Envio Manual com Barra de Porcentagem Ativa
         document.getElementById('cadastro-form').addEventListener('submit', async function(e) {
             e.preventDefault();
             
@@ -293,39 +382,59 @@
 
             if (!videoFile || !capaFile) return;
 
-            btn.innerText = "Enviando ficheiros para a Nuvem... Aguarde...";
+            // Mostra os elementos de progresso
+            const progressoBox = document.getElementById('upload-progress-box');
+            const progressoStatus = document.getElementById('progress-status');
+            const progressoPercent = document.getElementById('progress-percentage');
+            const progressoFill = document.getElementById('progress-bar-fill');
+
+            progressoBox.style.display = "block";
             btn.disabled = true;
 
-            // 1. Faz o upload da foto de capa padronizando o nome
+            // FASE 1: Enviando a imagem de capa
+            progressoStatus.innerText = "1/2 Uploading: Imagem de Capa...";
+            progressoPercent.innerText = "0%";
+            progressoFill.style.width = "0%";
+
             const nomeCapa = `${titulo}_capa.png`;
             const { error: errCapa } = await _supabase.storage.from('videos').upload(nomeCapa, capaFile, { upsert: true });
 
             if(errCapa) {
-                alert("Erro ao subir imagem de capa: " + errCapa.message);
-                btn.innerText = "Publicar na Nuvem";
+                alert("Erro ao subir imagem: " + errCapa.message);
+                progressoBox.style.display = "none";
                 btn.disabled = false;
                 return;
             }
 
-            // 2. Faz o upload do ficheiro de vídeo pesado
+            // FASE 2: Enviando o vídeo grande monitorando o progresso real em %
+            progressoStatus.innerText = "2/2 Uploading: Arquivo de Vídeo...";
             const nomeVideo = `${titulo}.mp4`;
-            const { error: errVideo } = await _supabase.storage.from('videos').upload(nomeVideo, videoFile, { upsert: true });
+
+            const { error: errVideo } = await _supabase.storage.from('videos').upload(nomeVideo, videoFile, {
+                upsert: true,
+                // Função nativa que escuta os blocos enviados pela rede
+                onUploadProgress: (progress) => {
+                    const porcentagem = Math.round((progress.loaded / progress.total) * 100);
+                    progressoPercent.innerText = `${porcentagem}%`;
+                    progressoFill.style.width = `${porcentagem}%`;
+                }
+            });
 
             if(errVideo) {
                 alert("Erro ao subir vídeo: " + errVideo.message);
-                btn.innerText = "Publicar na Nuvem";
+                progressoBox.style.display = "none";
                 btn.disabled = false;
                 return;
             }
 
-            alert("Sucesso absoluto! O vídeo está na nuvem para todo o mundo!");
+            alert("Sucesso absoluto! O vídeo está salvo na nuvem!");
             document.getElementById('cadastro-form').reset();
-            btn.innerText = "Publicar na Nuvem";
+            progressoBox.style.display = "none";
             btn.disabled = false;
             switchPage('home');
         });
 
-        // Executa ao abrir
+        // Inicializa buscando as mídias salvas
         puxarVideosNuvem();
     </script>
 </body>
